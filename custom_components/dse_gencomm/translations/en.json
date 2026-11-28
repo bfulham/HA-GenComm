@@ -1,0 +1,102 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "DSE GenComm",
+        "description": "How is the controller connected?",
+        "menu_options": {
+          "tcp": "Modbus TCP (Ethernet / DSE855 / gateway)",
+          "serial": "Modbus RTU (RS485 / RS232)"
+        }
+      },
+      "tcp": {
+        "title": "Modbus TCP",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "slave": "Modbus slave ID",
+          "scan_interval": "Poll interval (seconds)",
+          "allow_control": "Create control entities (mode select, start, transfer, ...)"
+        },
+        "data_description": {
+          "allow_control": "Lets Home Assistant start the engine, change mode and operate the load transfer. Leave off for read-only monitoring."
+        }
+      },
+      "serial": {
+        "title": "Modbus RTU",
+        "data": {
+          "port": "Serial port",
+          "baudrate": "Baud rate",
+          "bytesize": "Data bits",
+          "parity": "Parity",
+          "stopbits": "Stop bits",
+          "slave": "Modbus slave ID",
+          "scan_interval": "Poll interval (seconds)",
+          "allow_control": "Create control entities (mode select, start, transfer, ...)"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to the controller",
+      "invalid_response": "The device answered but does not look like a DSE GenComm controller",
+      "unknown": "Unexpected error"
+    },
+    "abort": {
+      "already_configured": "This controller is already configured"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "data": {
+          "scan_interval": "Poll interval (seconds)",
+          "allow_control": "Create control entities (mode select, start, transfer, ...)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "control_mode": {
+        "state": {
+          "stop": "Stop",
+          "auto": "Auto",
+          "manual": "Manual",
+          "test_on_load": "Test on load",
+          "auto_manual_restore": "Auto with manual restore",
+          "user_configuration": "User configuration",
+          "test_off_load": "Test off load",
+          "off": "Off"
+        }
+      },
+      "generator_phase_rotation": {
+        "state": {
+          "indeterminate": "Indeterminate",
+          "l1_l2_l3": "L1-L2-L3",
+          "l3_l2_l1": "L3-L2-L1",
+          "phase_error": "Phase error"
+        }
+      },
+      "mains_phase_rotation": {
+        "state": {
+          "indeterminate": "Indeterminate",
+          "l1_l2_l3": "L1-L2-L3",
+          "l3_l2_l1": "L3-L2-L1",
+          "phase_error": "Phase error"
+        }
+      }
+    },
+    "select": {
+      "operating_mode": {
+        "state": {
+          "stop": "Stop",
+          "auto": "Auto",
+          "manual": "Manual",
+          "test_on_load": "Test on load",
+          "auto_manual_restore": "Auto with manual restore",
+          "off": "Off"
+        }
+      }
+    }
+  }
+}

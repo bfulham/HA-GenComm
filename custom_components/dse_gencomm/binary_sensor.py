@@ -1,0 +1,106 @@
+"""Binary sensors: status flags, named alarms and virtual outputs."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from homeassistant.components.binary_sensor import (
+    BinarySensorDeviceClass,
+    BinarySensorEntity,
+)
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity import EntityCategory
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+from . import DseConfigEntry
+from .coordinator import DseCoordinator
+from .entity import DseEntity
+from .gencomm import (
+    ALARM_ACTIVE_CODES,
+    ALARM_CONDITIONS,
+    ALARM_NAMES,
+    FLAGS,
+    VIRTUAL_OUTPUT_COUNT,
+    FlagDef,
+)
+
+
+async def async_setup_entry(
+    hass: HomeAssistant, entry: DseConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
+    coordinator = entry.runtime_data
+    data = coordinator.data
+    entities: list[BinarySensorEntity] = [
+        DseFlag(coordinator, flag) for flag in FLAGS if data.get(flag.key) is not None
+    ]
+    for index, name in enumerate(ALARM_NAMES):
+        cond = data.get(f"alarm_{index}")
+        if cond is not None:
+            # Alarms configured as "disabled" (condition 0) start disabled.
+            entities.append(DseAlarm(coordinator, index, name, enabled=cond != 0))
+    for n in range(1, VIRTUAL_OUTPUT_COUNT + 1):
+        if data.get(f"virtual_output_{n}") is not None:
+            entities.append(DseVirtualOutput(coordinator, n))
+    async_add_entities(entities)
+
+
+class DseFlag(DseEntity, BinarySensorEntity):
+    """A status bit from page 3."""
+
+    def __init__(self, coordinator: DseCoordinator, flag: FlagDef) -> None:
+        super().__init__(coordinator, flag.key)
+        self._attr_name = flag.name
+        self._attr_entity_registry_enabled_default = flag.enabled
+        if flag.device_class:
+            self._attr_device_class = BinarySensorDeviceClass(flag.device_class)
+        if flag.diagnostic:
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def is_on(self) -> bool | None:
+        return self.coordinator.data.get(self._key)
+
+
+class DseAlarm(DseEntity, BinarySensorEntity):
+    """A named alarm from page 154."""
+
+    _attr_device_class = BinarySensorDeviceClass.PROBLEM
+
+    def __init__(
+        self, coordinator: DseCoordinator, index: int, name: str, enabled: bool
+    ) -> None:
+        super().__init__(coordinator, f"alarm_{index}")
+        self._attr_name = name
+        self._attr_entity_registry_enabled_default = enabled
+
+    @property
+    def is_on(self) -> bool | None:
+        cond = self.coordinator.data.get(self._key)
+        return None if cond is None else cond in ALARM_ACTIVE_CODES
+
+    @property
+    def extra_state_attributes(self) -> dict[str, Any]:
+        cond = self.coordinator.data.get(self._key)
+        return {
+            "condition": ALARM_CONDITIONS.get(cond, f"unknown_{cond}"),
+            "condition_code": cond,
+        }
+
+
+class DseVirtualOutput(DseEntity, BinarySensorEntity):
+    """Virtual output / LED (page 191), e.g. 'generator available'.
+
+    Which function each one performs is set in the controller configuration
+    (DSE Configuration Suite), so they are disabled by default; rename the
+    ones you use.
+    """
+
+    _attr_entity_registry_enabled_default = False
+
+    def __init__(self, coordinator: DseCoordinator, number: int) -> None:
+        super().__init__(coordinator, f"virtual_output_{number}")
+        self._attr_name = f"Virtual output {number}"
+
+    @property
+    def is_on(self) -> bool | None:
+        return self.coordinator.data.get(self._key)

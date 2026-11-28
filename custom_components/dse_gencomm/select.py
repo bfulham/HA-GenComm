@@ -1,0 +1,44 @@
+"""Operating mode select."""
+
+from __future__ import annotations
+
+from homeassistant.components.select import SelectEntity
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+from . import DseConfigEntry, control_allowed
+from .coordinator import DseCoordinator
+from .entity import DseEntity
+from .gencomm import CONTROL_MODES, MODE_FUNCTIONS
+
+
+async def async_setup_entry(
+    hass: HomeAssistant, entry: DseConfigEntry, async_add_entities: AddEntitiesCallback
+) -> None:
+    if control_allowed(entry) and entry.runtime_data.data.get("control_mode") is not None:
+        async_add_entities([DseModeSelect(entry.runtime_data)])
+
+
+class DseModeSelect(DseEntity, SelectEntity):
+    """Select the controller operating mode (stop / auto / manual / test / off)."""
+
+    _attr_name = "Operating mode"
+    _attr_translation_key = "operating_mode"
+    _attr_options = list(MODE_FUNCTIONS)
+
+    def __init__(self, coordinator: DseCoordinator) -> None:
+        super().__init__(coordinator, "operating_mode")
+
+    @property
+    def available(self) -> bool:
+        return self.coordinator.last_update_success
+
+    @property
+    def current_option(self) -> str | None:
+        code = self.coordinator.data.get("control_mode")
+        mode = CONTROL_MODES.get(code) if code is not None else None
+        # user_configuration / test_off_load are reported but cannot be selected
+        return mode if mode in MODE_FUNCTIONS else None
+
+    async def async_select_option(self, option: str) -> None:
+        await self.coordinator.async_send_control(MODE_FUNCTIONS[option])
