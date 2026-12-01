@@ -13,7 +13,6 @@ from . import DseConfigEntry, control_allowed
 from .coordinator import DseCoordinator
 from .entity import DseEntity
 from .gencomm import (
-    FN_CANCEL_TELEMETRY_START,
     FN_CLEAR_TELEMETRY_ALARM,
     FN_LAMP_TEST,
     FN_MUTE_ALARM,
@@ -23,7 +22,6 @@ from .gencomm import (
     FN_RESET_MAINTENANCE_2,
     FN_RESET_MAINTENANCE_3,
     FN_START_ENGINE,
-    FN_TELEMETRY_START,
     FN_TRANSFER_TO_GENERATOR,
     FN_TRANSFER_TO_MAINS,
 )
@@ -37,8 +35,6 @@ class DseButtonDescription(ButtonEntityDescription):
 
 BUTTONS: tuple[DseButtonDescription, ...] = (
     DseButtonDescription(key="start_engine", name="Start engine", function=FN_START_ENGINE, icon="mdi:engine"),
-    DseButtonDescription(key="telemetry_start", name="Telemetry start", function=FN_TELEMETRY_START, icon="mdi:play-circle"),
-    DseButtonDescription(key="cancel_telemetry_start", name="Cancel telemetry start", function=FN_CANCEL_TELEMETRY_START, icon="mdi:stop-circle"),
     DseButtonDescription(key="mute_alarm", name="Mute alarm", function=FN_MUTE_ALARM, icon="mdi:volume-off"),
     DseButtonDescription(key="reset_alarms", name="Reset alarms", function=FN_RESET_ALARMS, icon="mdi:alert-remove"),
     DseButtonDescription(key="transfer_to_generator", name="Transfer to generator", function=FN_TRANSFER_TO_GENERATOR, icon="mdi:transfer-right"),

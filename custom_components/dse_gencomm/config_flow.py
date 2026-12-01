@@ -43,13 +43,21 @@ from .gencomm import address, decode_value
 
 _LOGGER = logging.getLogger(__name__)
 
+_DELAY_SELECTOR = selector.NumberSelector(
+    selector.NumberSelectorConfig(
+        min=MIN_SCAN_INTERVAL,
+        max=MAX_SCAN_INTERVAL,
+        step=0.05,
+        mode=selector.NumberSelectorMode.BOX,
+        unit_of_measurement="s",
+    )
+)
+
 _COMMON = {
     vol.Required(CONF_SLAVE, default=DEFAULT_SLAVE): vol.All(
         vol.Coerce(int), vol.Range(min=1, max=247)
     ),
-    vol.Required(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): vol.All(
-        vol.Coerce(int), vol.Range(min=MIN_SCAN_INTERVAL, max=MAX_SCAN_INTERVAL)
-    ),
+    vol.Required(CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL): _DELAY_SELECTOR,
     vol.Required(CONF_ALLOW_CONTROL, default=False): bool,
 }
 
@@ -174,10 +182,7 @@ class DseOptionsFlow(OptionsFlow):
                 vol.Required(
                     CONF_SCAN_INTERVAL,
                     default=current.get(CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL),
-                ): vol.All(
-                    vol.Coerce(int),
-                    vol.Range(min=MIN_SCAN_INTERVAL, max=MAX_SCAN_INTERVAL),
-                ),
+                ): _DELAY_SELECTOR,
                 vol.Required(
                     CONF_ALLOW_CONTROL, default=current.get(CONF_ALLOW_CONTROL, False)
                 ): bool,

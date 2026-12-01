@@ -15,10 +15,11 @@
           "host": "Host",
           "port": "Port",
           "slave": "Modbus slave ID",
-          "scan_interval": "Poll interval (seconds)",
+          "scan_interval": "Delay between reads (seconds)",
           "allow_control": "Create control entities (mode select, start, transfer, ...)"
         },
         "data_description": {
+          "scan_interval": "A new read of the controller starts this long after the previous one finishes, so the update rate adapts to the speed of the link. Minimum 0.05 s.",
           "allow_control": "Lets Home Assistant start the engine, change mode and operate the load transfer. Leave off for read-only monitoring."
         }
       },
@@ -31,7 +32,7 @@
           "parity": "Parity",
           "stopbits": "Stop bits",
           "slave": "Modbus slave ID",
-          "scan_interval": "Poll interval (seconds)",
+          "scan_interval": "Delay between reads (seconds)",
           "allow_control": "Create control entities (mode select, start, transfer, ...)"
         }
       }
@@ -49,7 +50,7 @@
     "step": {
       "init": {
         "data": {
-          "scan_interval": "Poll interval (seconds)",
+          "scan_interval": "Delay between reads (seconds)",
           "allow_control": "Create control entities (mode select, start, transfer, ...)"
         }
       }

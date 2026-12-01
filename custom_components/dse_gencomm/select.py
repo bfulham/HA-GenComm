@@ -40,5 +40,11 @@ class DseModeSelect(DseEntity, SelectEntity):
         # user_configuration / test_off_load are reported but cannot be selected
         return mode if mode in MODE_FUNCTIONS else None
 
+    @property
+    def extra_state_attributes(self) -> dict[str, str | None]:
+        """Reported mode, including ones that cannot be selected remotely."""
+        code = self.coordinator.data.get("control_mode")
+        return {"reported_mode": CONTROL_MODES.get(code) if code is not None else None}
+
     async def async_select_option(self, option: str) -> None:
         await self.coordinator.async_send_control(MODE_FUNCTIONS[option])

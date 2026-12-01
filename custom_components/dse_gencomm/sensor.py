@@ -13,10 +13,10 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import DseConfigEntry
+from . import DseConfigEntry, control_allowed
 from .coordinator import DseCoordinator
 from .entity import DseEntity
-from .gencomm import AUX_CATEGORIES, AUX_SENDER_COUNT, SENSORS, SensorDef
+from .gencomm import AUX_CATEGORIES, AUX_SENDER_COUNT, MODE_SENSOR_KEY, SENSORS, SensorDef
 
 
 async def async_setup_entry(
@@ -25,10 +25,12 @@ async def async_setup_entry(
     """Create sensors for every register the controller actually implements."""
     coordinator = entry.runtime_data
     data = coordinator.data
+    # With control enabled the "Operating mode" select already shows the mode.
+    skip = {MODE_SENSOR_KEY} if control_allowed(entry) else set()
     entities: list[SensorEntity] = [
         DseSensor(coordinator, sensor)
         for sensor in SENSORS
-        if data.get(sensor.key) is not None
+        if sensor.key not in skip and data.get(sensor.key) is not None
     ]
     for i in range(1, AUX_SENDER_COUNT + 1):
         if data.get(f"aux_sender_{i}_category") in AUX_CATEGORIES and data.get(

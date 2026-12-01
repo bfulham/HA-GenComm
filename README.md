@@ -5,6 +5,11 @@ that speak **GenComm** over Modbus. Written against the DSE GenComm standard and
 targeting the **DSE7410 MKII / DSE7420 MKII** (the 72xx/73xx/74xx MKII register
 family); other GenComm controllers should work for the common pages.
 
+* Local, no cloud, **as fast as the link allows**: the next read starts a
+  short, configurable delay (minimum 0.05 s, default 1 s) *after the previous one
+  finishes*, so the update rate adapts to the speed of your connection. Rarely
+  changing blocks (counters, ECU extras) are read every 10 s so the live data can
+  be polled quickly.
 * Local polling, no cloud. Modbus **TCP** (Ethernet port, DSE855, gateway) or
   **RTU** (RS485/RS232).
 * Entities are created only for the registers your controller actually
@@ -26,11 +31,23 @@ allowed to connect.
 
 | Platform | Entities |
 |---|---|
-| Sensors | Control mode; engine speed, oil pressure, coolant/oil temperature, fuel level, battery & charge-alternator voltage; generator and mains frequency, L-N / L-L voltages, per-phase current and power, earth current; total/apparent/reactive power, power factor, load %; engine run time, starts, kWh, fuel used, time to maintenance; ECU/CAN extras (disabled by default); auxiliary senders 1-4; active alarm count (names in attributes) |
+| Sensors | Control mode (when control is not enabled; otherwise it is the mode select); engine speed, oil pressure, coolant/oil temperature, fuel level, battery & charge-alternator voltage; generator and mains frequency, L-N / L-L voltages, per-phase current and power, earth current; total/apparent/reactive power, power factor, load %; engine run time, starts, kWh, fuel used, time to maintenance; ECU/CAN extras (disabled by default); auxiliary senders 1-4; active alarm count (names in attributes) |
 | Binary sensors | Shutdown / electrical trip / warning / controlled shutdown alarms, control-unit failure, panel-lock states, **~80 named alarms** from page 154 (emergency stop, low oil pressure, fail to start, over-speed, …) with `condition` attribute (warning / shutdown / electrical_trip / …), virtual outputs 1-18 (disabled by default; e.g. "generator available" if you map it) |
-| Select | **Operating mode**: stop, auto, manual, test on load, auto with manual restore, off |
-| Buttons | Start engine, mute alarm, reset alarms, transfer to generator / mains, lamp test, telemetry start / cancel, reset mains failure, clear telemetry alarm, reset maintenance alarms 1-3 |
+| Select | **Operating mode**: stop, auto, manual, test on load, auto with manual restore, off (attribute `reported_mode` also shows modes that cannot be selected remotely) |
+| Buttons | Start engine, mute alarm, reset alarms, transfer to generator / mains, lamp test, reset mains failure, clear telemetry alarm, reset maintenance alarms 1-3 |
 | Switches | Lock user controls, telemetry start in auto, remote control outputs 1-10 (page 193, disabled by default) |
+
+### No duplicate entities
+
+Each thing appears once: with control enabled the operating mode is the select
+(not also a sensor) and lock / telemetry-start state are switches; with control
+disabled they are read-only sensors / binary sensors instead.
+
+### Update rate
+
+*Settings → Devices & services → DSE GenComm → Configure → Delay between reads.*
+Lower values update faster but load the controller and the bus more (RS485 at low
+baud rates may not keep up with very small delays) and write more states.
 
 ### Control is opt-in
 

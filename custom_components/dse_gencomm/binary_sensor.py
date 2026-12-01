@@ -12,13 +12,15 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import DseConfigEntry
+from . import DseConfigEntry, control_allowed
 from .coordinator import DseCoordinator
 from .entity import DseEntity
 from .gencomm import (
     ALARM_ACTIVE_CODES,
     ALARM_CONDITIONS,
     ALARM_NAMES,
+    FLAG_TELEMETRY_START,
+    FLAG_USER_CONTROLS_LOCKED,
     FLAGS,
     VIRTUAL_OUTPUT_COUNT,
     FlagDef,
@@ -30,8 +32,12 @@ async def async_setup_entry(
 ) -> None:
     coordinator = entry.runtime_data
     data = coordinator.data
+    flags = list(FLAGS)
+    if not control_allowed(entry):
+        # With control enabled these two are switches instead.
+        flags += [FLAG_USER_CONTROLS_LOCKED, FLAG_TELEMETRY_START]
     entities: list[BinarySensorEntity] = [
-        DseFlag(coordinator, flag) for flag in FLAGS if data.get(flag.key) is not None
+        DseFlag(coordinator, flag) for flag in flags if data.get(flag.key) is not None
     ]
     for index, name in enumerate(ALARM_NAMES):
         cond = data.get(f"alarm_{index}")

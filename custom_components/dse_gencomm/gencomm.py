@@ -189,20 +189,26 @@ class Block:
     page: int
     offset: int
     count: int
+    # Slow blocks hold values that change rarely (counters, ECU extras); they
+    # are read every SLOW_REFRESH seconds instead of on every cycle so the live
+    # blocks can be polled as fast as the link allows.
+    slow: bool = False
 
     @property
     def address(self) -> int:
         return address(self.page, self.offset)
 
 
+SLOW_REFRESH = 10.0  # seconds between reads of slow blocks
+
 BLOCKS: tuple[Block, ...] = (
     Block("status", 3, 0, 7),
     Block("panel_lock", 3, 38, 1),
     Block("basic", 4, 0, 66),
-    Block("ecu", 5, 0, 16),
-    Block("aux_senders", 5, 48, 8),
+    Block("ecu", 5, 0, 16, slow=True),
+    Block("aux_senders", 5, 48, 8, slow=True),
     Block("derived", 6, 0, 48),
-    Block("accumulated", 7, 0, 36),
+    Block("accumulated", 7, 0, 36, slow=True),
     Block("alarms", 154, 0, 21),
     Block("virtual_outputs", 191, 0, 18),
     Block("remote_control", 193, 0, REMOTE_CONTROL_COUNT),
@@ -421,14 +427,17 @@ FLAGS: tuple[FlagDef, ...] = (
     FlagDef("control_unit_not_configured", "Control unit not configured", 3, 6, 15, "problem", diagnostic=True),
     FlagDef("telemetry_alarm", "Telemetry alarm", 3, 6, 9, "problem", enabled=False, diagnostic=True),
     # Page 3 register 38
-    FlagDef("panel_locked_external", "External panel lock", 3, 38, 15, "lock", enabled=False, diagnostic=True),
-    FlagDef("panel_locked_stop", "Stop and panel lock", 3, 38, 14, "lock", enabled=False, diagnostic=True),
-    FlagDef("panel_locked_telemetry", "Telemetry panel lock", 3, 38, 12, "lock", enabled=False, diagnostic=True),
+    FlagDef("panel_locked_external", "External panel lock", 3, 38, 15, None, enabled=False, diagnostic=True),
+    FlagDef("panel_locked_stop", "Stop and panel lock", 3, 38, 14, None, enabled=False, diagnostic=True),
+    FlagDef("panel_locked_telemetry", "Telemetry panel lock", 3, 38, 12, None, enabled=False, diagnostic=True),
 )
 
 # Flags used by switches
-FLAG_USER_CONTROLS_LOCKED = FlagDef("user_controls_locked", "User controls locked", 3, 38, 13)
-FLAG_TELEMETRY_START = FlagDef("telemetry_start", "Telemetry start in auto", 3, 38, 11)
+FLAG_USER_CONTROLS_LOCKED = FlagDef("user_controls_locked", "User controls locked", 3, 38, 13, enabled=False, diagnostic=True)
+FLAG_TELEMETRY_START = FlagDef("telemetry_start", "Telemetry start in auto", 3, 38, 11, enabled=False, diagnostic=True)
+
+# Key of the control mode sensor (replaced by the select entity when control is enabled)
+MODE_SENSOR_KEY = "control_mode"
 
 # --------------------------------------------------------------------------- #
 # Named alarms (page 154, 72xx/73xx/74xx MKII family table)

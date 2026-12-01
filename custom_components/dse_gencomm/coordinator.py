@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 import logging
+import time
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -19,6 +20,7 @@ from .gencomm import (
     IDENTITY_ADDRESS,
     IDENTITY_LENGTH,
     REMOTE_CONTROL_ADDRESS,
+    SLOW_REFRESH,
     control_payload,
     decode_all,
     decode_string,
@@ -46,6 +48,8 @@ class DseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.client = DseClient(dict(entry.data))
         self._unsupported: set[str] = set()
         self._discovered = False
+        self._regs: dict[int, int] = {}
+        self._slow_due = 0.0
         self.identity: str | None = None
 
     async def async_shutdown(self) -> None:
@@ -61,13 +65,23 @@ class DseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self.identity = decode_string(values) or None
 
     async def _async_update_data(self) -> dict[str, Any]:
-        regs: dict[int, int] = {}
+        """Read all blocks, then (after the configured delay) go again.
+
+        The coordinator schedules the next run after this one *finishes*, so
+        the poll rate adapts to the speed of the link.  Slow blocks are read
+        only every SLOW_REFRESH seconds; their last values are kept in between.
+        """
+        read_slow = not self._discovered or time.monotonic() >= self._slow_due
         for block in BLOCKS:
             if block.name in self._unsupported:
+                continue
+            if block.slow and not read_slow:
                 continue
             try:
                 values = await self.client.read(block.address, block.count)
             except DseExceptionResponse as err:
+                for i in range(block.count):
+                    self._regs.pop(block.address + i, None)
                 if not self._discovered:
                     _LOGGER.debug(
                         "Block %s not supported by this controller (%s)", block.name, err
@@ -75,14 +89,17 @@ class DseCoordinator(DataUpdateCoordinator[dict[str, Any]]):
                     self._unsupported.add(block.name)
                 continue
             except DseConnectionError as err:
+                self._slow_due = 0.0  # re-read everything after reconnecting
                 raise UpdateFailed(f"Communication error: {err}") from err
             for i, value in enumerate(values):
-                regs[block.address + i] = value
+                self._regs[block.address + i] = value
 
+        if read_slow:
+            self._slow_due = time.monotonic() + SLOW_REFRESH
         self._discovered = True
-        if not regs:
+        if not self._regs:
             raise UpdateFailed("Controller did not return any supported register")
-        return decode_all(regs)
+        return decode_all(self._regs)
 
     # -------------------------------------------------------------- commands
     async def async_send_control(self, function: int) -> None:

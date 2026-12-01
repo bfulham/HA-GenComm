@@ -190,3 +190,17 @@ def test_sensor_definitions_sane():
         assert covered(f.address, 1), f.key
     assert all(b.count <= 125 for b in blocks.values())
     assert blocks["alarms"].count >= 1 + len(gc.ALARM_NAMES) // 4
+
+
+def test_slow_blocks_are_not_live_data():
+    slow = {b.name for b in gc.BLOCKS if b.slow}
+    assert slow == {"ecu", "aux_senders", "accumulated"}
+    # alarms, status and instrumentation must be polled every cycle
+    for name in ("status", "basic", "derived", "alarms"):
+        assert name not in slow
+
+
+def test_lock_flags_have_no_inverted_device_class():
+    # HA's "lock" device class means on == unlocked, the opposite of these flags
+    for f in gc.FLAGS:
+        assert f.device_class != "lock"
