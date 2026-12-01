@@ -10,7 +10,7 @@ family); other GenComm controllers should work for the common pages.
   finishes*, so the update rate adapts to the speed of your connection. Rarely
   changing blocks (counters, ECU extras) are read every 10 s so the live data can
   be polled quickly.
-* Local polling, no cloud. Modbus **TCP** (Ethernet port, DSE855, gateway) or
+* Connects over Modbus **TCP** (Ethernet port, DSE855, gateway) or
   **RTU** (RS485/RS232).
 * Entities are created only for the registers your controller actually
   implements (DSE "unimplemented / sensor fault" sentinel values are treated as
