@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 from pathlib import Path
 
 import homeassistant.helpers.config_validation as cv
@@ -24,10 +25,16 @@ PLATFORMS: list[Platform] = [
 
 type DseConfigEntry = ConfigEntry[DseCoordinator]
 
+_LOGGER = logging.getLogger(__name__)
+
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 CARD_FILE = Path(__file__).parent / "frontend" / "dse-controller-card.js"
 CARD_URL = f"/{DOMAIN}/dse-controller-card.js"
+
+
+def _read_version() -> str:
+    return json.loads((Path(__file__).parent / "manifest.json").read_text())["version"]
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
@@ -36,13 +43,17 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         from homeassistant.components.frontend import add_extra_js_url
         from homeassistant.components.http import StaticPathConfig
 
-        version = json.loads((Path(__file__).parent / "manifest.json").read_text())["version"]
+        if not CARD_FILE.is_file():
+            _LOGGER.error("Mimic card file missing: %s", CARD_FILE)
+            return True
+        version = await hass.async_add_executor_job(_read_version)
         await hass.http.async_register_static_paths(
             [StaticPathConfig(CARD_URL, str(CARD_FILE), cache_headers=False)]
         )
         add_extra_js_url(hass, f"{CARD_URL}?v={version}")
-    except Exception:  # noqa: BLE001 - the card is optional, never block the integration
-        pass
+        _LOGGER.debug("Mimic card registered at %s", CARD_URL)
+    except Exception:  # the card is optional, never block the integration
+        _LOGGER.exception("Could not register the DSE mimic card")
     return True
 
 

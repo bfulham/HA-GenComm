@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.1
+
+* Card registration now logs why it failed instead of failing silently.
+
 ## 1.2.0
 
 * New **DSE controller mimic** Lovelace card (`type: custom:dse-controller-card`),
