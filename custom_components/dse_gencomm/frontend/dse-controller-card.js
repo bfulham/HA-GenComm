@@ -468,7 +468,7 @@ class DseControllerCardEditor extends HTMLElement {
       this.appendChild(this._form);
     }
     this._form.hass = this._hass;
-    this._form.data = { model: "7420 MKII", confirm: true, ...this._config };
+    this._form.data = { model: "7420 MKII", confirm: false, ...this._config };
     this._form.schema = [
       { name: "device_id", selector: { device: { integration: PLATFORM } } },
       { name: "model", selector: { text: {} } },
