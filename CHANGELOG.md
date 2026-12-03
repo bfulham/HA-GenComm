@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.3
+
+* Mimic card: the confirmation popup is now off by default (`confirm: true` brings it back).
+
 ## 1.2.2
 
 * Mimic card: fixed the bottom keys jumping across the card when pressed.

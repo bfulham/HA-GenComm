@@ -9,7 +9,7 @@
  *   # optional
  *   device_id: <device id>      # only needed with several controllers
  *   model: "7420 MKII"
- *   confirm: true               # ask before start / stop / transfer
+ *   confirm: false              # set true to ask before start / stop / transfer
  *   entities:                   # optional overrides: key -> entity_id
  *     generator_on_load: binary_sensor.my_gen_breaker
  *     mains_on_load: binary_sensor.my_mains_breaker
@@ -138,7 +138,7 @@ class DseControllerCard extends HTMLElement {
   getCardSize() { return 8; }
 
   setConfig(config) {
-    this._config = { confirm: true, model: "7420 MKII", entities: {}, ...config };
+    this._config = { confirm: false, model: "7420 MKII", entities: {}, ...config };
     this._build();
     this._update();
   }

@@ -91,7 +91,7 @@ type: custom:dse-controller-card
 # optional
 device_id: <device id>        # only if you have several controllers
 model: 7420 MKII
-confirm: true                 # ask before start / stop / transfer
+confirm: false                # set true to ask before start / stop / transfer
 entities:                     # optional overrides (entity key -> entity_id)
   generator_on_load: binary_sensor.my_generator_breaker
   mains_on_load: binary_sensor.my_mains_breaker
