@@ -80,6 +80,29 @@ Switches "Remote control 1-10" write 0/1 to registers `0xC100`–`0xC109`. They
 only do something if an output, LED or PLC element in the controller's
 configuration uses the matching *Remote control source*.
 
+## Mimic card
+
+The integration ships a front-panel style card that is loaded automatically
+(refresh the browser after updating). Add it with *Add card -> DSE controller mimic*
+or in YAML:
+
+```yaml
+type: custom:dse-controller-card
+# optional
+device_id: <device id>        # only if you have several controllers
+model: 7420 MKII
+confirm: true                 # ask before start / stop / transfer
+entities:                     # optional overrides (entity key -> entity_id)
+  generator_on_load: binary_sensor.my_generator_breaker
+  mains_on_load: binary_sensor.my_mains_breaker
+```
+
+Left / right on the D-pad change LCD page, up / down scroll, the tick returns to the
+status page. Mode and button presses need *Allow control* enabled; otherwise those
+buttons are dimmed. The on-load LEDs stay off unless you map them with `entities:`
+because breaker state is not polled by the integration. The layout is a stylised
+approximation of the DSE front panel, not a pixel copy.
+
 ## Protocol notes
 
 * All DSE registers are holding registers (function 3 read, function 16 write);

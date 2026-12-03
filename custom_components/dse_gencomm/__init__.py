@@ -2,11 +2,16 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
+import homeassistant.helpers.config_validation as cv
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.typing import ConfigType
 
-from .const import CONF_ALLOW_CONTROL, CONF_MANUAL_CREATE, CONF_MANUAL_ENTITIES
+from .const import CONF_ALLOW_CONTROL, CONF_MANUAL_CREATE, CONF_MANUAL_ENTITIES, DOMAIN
 from .coordinator import DseCoordinator
 
 PLATFORMS: list[Platform] = [
@@ -18,6 +23,27 @@ PLATFORMS: list[Platform] = [
 ]
 
 type DseConfigEntry = ConfigEntry[DseCoordinator]
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+
+CARD_FILE = Path(__file__).parent / "frontend" / "dse-controller-card.js"
+CARD_URL = f"/{DOMAIN}/dse-controller-card.js"
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Serve and auto-load the controller mimic card."""
+    try:
+        from homeassistant.components.frontend import add_extra_js_url
+        from homeassistant.components.http import StaticPathConfig
+
+        version = json.loads((Path(__file__).parent / "manifest.json").read_text())["version"]
+        await hass.http.async_register_static_paths(
+            [StaticPathConfig(CARD_URL, str(CARD_FILE), cache_headers=False)]
+        )
+        add_extra_js_url(hass, f"{CARD_URL}?v={version}")
+    except Exception:  # noqa: BLE001 - the card is optional, never block the integration
+        pass
+    return True
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: DseConfigEntry) -> bool:

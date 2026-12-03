@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0
+
+* New **DSE controller mimic** Lovelace card (`type: custom:dse-controller-card`): a
+  front-panel replica with a pageable LCD (status, engine, generator, mains,
+  maintenance, alarms), alarm / mains / generator LEDs, a D-pad, and working
+  Stop / Manual / Auto / Start / Mute / Transfer buttons. It is served and loaded
+  automatically by the integration and finds its entities by itself.
+
 ## 1.1.2
 
 * Entities are now created for every register the controller *implements*, not only
