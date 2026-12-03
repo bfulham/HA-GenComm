@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.0
+
+* **Reconfigure** flow (connection, update delay, control entities) and a
+  **Manually create entities** switch: lists every entity the controller gave no
+  value for at load time and lets you create them anyway. Also available from
+  **Configure**.
+* New **Engine running** binary sensor (engine speed, falling back to generator
+  frequency).
+
 ## 1.0.0
 
 * Continuous polling: the next read starts a configurable delay (0.05 s minimum,

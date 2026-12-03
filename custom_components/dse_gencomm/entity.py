@@ -32,3 +32,10 @@ class DseEntity(CoordinatorEntity[DseCoordinator]):
     @property
     def available(self) -> bool:
         return super().available and self.coordinator.data.get(self._key) is not None
+
+
+def enable_manual(entities: list, manual: set[str]) -> None:
+    """Entities the user explicitly asked for are enabled even if disabled by default."""
+    for entity in entities:
+        if getattr(entity, "_manual_key", entity._key) in manual:
+            entity._attr_entity_registry_enabled_default = True

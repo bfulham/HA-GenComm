@@ -6,7 +6,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_ALLOW_CONTROL
+from .const import CONF_ALLOW_CONTROL, CONF_MANUAL_CREATE, CONF_MANUAL_ENTITIES
 from .coordinator import DseCoordinator
 
 PLATFORMS: list[Platform] = [
@@ -46,3 +46,11 @@ async def _async_reload(hass: HomeAssistant, entry: DseConfigEntry) -> None:
 def control_allowed(entry: ConfigEntry) -> bool:
     """Whether the user enabled write/control entities."""
     return bool(entry.options.get(CONF_ALLOW_CONTROL, entry.data.get(CONF_ALLOW_CONTROL, False)))
+
+
+def manual_keys(entry: ConfigEntry) -> set[str]:
+    """Entity keys the user chose to create even though the controller gave no value."""
+    opts = {**entry.data, **entry.options}
+    if not opts.get(CONF_MANUAL_CREATE):
+        return set()
+    return set(opts.get(CONF_MANUAL_ENTITIES, []))

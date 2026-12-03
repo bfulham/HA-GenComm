@@ -12,9 +12,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import DseConfigEntry, control_allowed
+from . import DseConfigEntry, control_allowed, manual_keys
 from .coordinator import DseCoordinator
-from .entity import DseEntity
+from .entity import DseEntity, enable_manual
 from .gencomm import (
     ALARM_ACTIVE_CODES,
     ALARM_CONDITIONS,
@@ -32,22 +32,43 @@ async def async_setup_entry(
 ) -> None:
     coordinator = entry.runtime_data
     data = coordinator.data
+    manual = manual_keys(entry)
     flags = list(FLAGS)
     if not control_allowed(entry):
         # With control enabled these two are switches instead.
         flags += [FLAG_USER_CONTROLS_LOCKED, FLAG_TELEMETRY_START]
     entities: list[BinarySensorEntity] = [
-        DseFlag(coordinator, flag) for flag in flags if data.get(flag.key) is not None
+        DseRunning(coordinator),
+        *(
+            DseFlag(coordinator, flag)
+            for flag in flags
+            if data.get(flag.key) is not None or flag.key in manual
+        ),
     ]
     for index, name in enumerate(ALARM_NAMES):
         cond = data.get(f"alarm_{index}")
-        if cond is not None:
+        if cond is not None or f"alarm_{index}" in manual:
             # Alarms configured as "disabled" (condition 0) start disabled.
             entities.append(DseAlarm(coordinator, index, name, enabled=cond != 0))
     for n in range(1, VIRTUAL_OUTPUT_COUNT + 1):
-        if data.get(f"virtual_output_{n}") is not None:
+        if data.get(f"virtual_output_{n}") is not None or f"virtual_output_{n}" in manual:
             entities.append(DseVirtualOutput(coordinator, n))
+    enable_manual(entities, manual)
     async_add_entities(entities)
+
+
+class DseRunning(DseEntity, BinarySensorEntity):
+    """Engine running, derived from engine speed (or generator frequency)."""
+
+    _attr_name = "Engine running"
+    _attr_device_class = BinarySensorDeviceClass.RUNNING
+
+    def __init__(self, coordinator: DseCoordinator) -> None:
+        super().__init__(coordinator, "engine_running")
+
+    @property
+    def is_on(self) -> bool | None:
+        return self.coordinator.data.get(self._key)
 
 
 class DseFlag(DseEntity, BinarySensorEntity):

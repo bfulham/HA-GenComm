@@ -8,9 +8,9 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import DseConfigEntry, control_allowed
+from . import DseConfigEntry, control_allowed, manual_keys
 from .coordinator import DseCoordinator
-from .entity import DseEntity
+from .entity import DseEntity, enable_manual
 from .gencomm import (
     FLAG_TELEMETRY_START,
     FLAG_USER_CONTROLS_LOCKED,
@@ -29,8 +29,9 @@ async def async_setup_entry(
         return
     coordinator = entry.runtime_data
     data = coordinator.data
+    manual = manual_keys(entry)
     entities: list[SwitchEntity] = []
-    if data.get(FLAG_USER_CONTROLS_LOCKED.key) is not None:
+    if data.get(FLAG_USER_CONTROLS_LOCKED.key) is not None or FLAG_USER_CONTROLS_LOCKED.key in manual:
         entities.append(
             DseKeySwitch(
                 coordinator,
@@ -41,7 +42,7 @@ async def async_setup_entry(
                 icon="mdi:lock",
             )
         )
-    if data.get(FLAG_TELEMETRY_START.key) is not None:
+    if data.get(FLAG_TELEMETRY_START.key) is not None or FLAG_TELEMETRY_START.key in manual:
         entities.append(
             DseKeySwitch(
                 coordinator,
@@ -53,8 +54,9 @@ async def async_setup_entry(
             )
         )
     for n in range(1, REMOTE_CONTROL_COUNT + 1):
-        if data.get(f"remote_control_{n}") is not None:
+        if data.get(f"remote_control_{n}") is not None or f"remote_control_{n}" in manual:
             entities.append(DseRemoteControl(coordinator, n))
+    enable_manual(entities, manual)
     async_add_entities(entities)
 
 
@@ -73,6 +75,7 @@ class DseKeySwitch(DseEntity, SwitchEntity):
     ) -> None:
         super().__init__(coordinator, f"switch_{key}")
         self._state_key = key
+        self._manual_key = key
         self._attr_name = name
         self._attr_icon = icon
         self._on = on_function

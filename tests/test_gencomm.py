@@ -204,3 +204,49 @@ def test_lock_flags_have_no_inverted_device_class():
     # HA's "lock" device class means on == unlocked, the opposite of these flags
     for f in gc.FLAGS:
         assert f.device_class != "lock"
+
+
+def test_running_derivation():
+    assert gc.decode_running(1500, 50.0) is True
+    assert gc.decode_running(0, 0.0) is False
+    assert gc.decode_running(150, 10.0) is False  # cranking, not running
+    assert gc.decode_running(None, 50.0) is True  # falls back to frequency
+    assert gc.decode_running(None, 0.0) is False
+    assert gc.decode_running(None, None) is None
+
+
+def test_running_in_decode_all():
+    regs = {gc.address(4, 6): 1500}
+    assert gc.decode_all(regs)["engine_running"] is True
+    regs = {gc.address(4, 6): 0}
+    assert gc.decode_all(regs)["engine_running"] is False
+    assert gc.decode_all({})["engine_running"] is None
+
+
+def test_catalog_keys_unique_and_decoded():
+    for control in (False, True):
+        items = gc.catalog(control)
+        keys = [i.key for i in items]
+        assert len(keys) == len(set(keys))
+        decoded = gc.decode_all({})
+        for item in items:
+            assert item.key in decoded, f"{item.key} is not produced by decode_all"
+
+
+def test_catalog_respects_control_mode():
+    off = {i.key: i.group for i in gc.catalog(False)}
+    on = {i.key: i.group for i in gc.catalog(True)}
+    assert off["control_mode"] == "Sensor" and on["control_mode"] == "Select"
+    assert off["user_controls_locked"] == "Status flag" and on["user_controls_locked"] == "Switch"
+    assert "remote_control_1" not in off and on["remote_control_1"] == "Switch"
+
+
+def test_missing_items():
+    data = {"oil_pressure": 350, "coolant_temperature": None}
+    keys = {i.key for i in gc.missing_items(data, set(), False)}
+    assert "oil_pressure" not in keys  # has a value -> already added
+    assert "coolant_temperature" in keys  # no value -> offered
+    # already-chosen keys stay listed so they can be un-chosen
+    assert "oil_pressure" in {i.key for i in gc.missing_items(data, {"oil_pressure"}, False)}
+    # nothing decoded yet -> everything offered
+    assert len(gc.missing_items({}, set(), False)) == len(gc.catalog(False))

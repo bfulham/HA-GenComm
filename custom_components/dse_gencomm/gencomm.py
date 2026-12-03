@@ -528,6 +528,26 @@ VIRTUAL_OUTPUT_COUNT = 18
 VIRTUAL_OUTPUT_ADDRESS = address(191, 0)
 
 # --------------------------------------------------------------------------- #
+# Engine running (derived)
+# --------------------------------------------------------------------------- #
+
+# No dedicated "running" register exists for this module family, so it is
+# derived: engine speed above the cranking range, or, if the speed input is
+# unavailable, generator frequency.
+RUNNING_MIN_RPM = 500
+RUNNING_MIN_HZ = 20.0
+
+
+def decode_running(speed: float | None, frequency: float | None) -> bool | None:
+    """True when the engine is running, None if neither input is available."""
+    if speed is not None:
+        return speed >= RUNNING_MIN_RPM
+    if frequency is not None:
+        return frequency >= RUNNING_MIN_HZ
+    return None
+
+
+# --------------------------------------------------------------------------- #
 # Whole-poll decoding
 # --------------------------------------------------------------------------- #
 
@@ -544,6 +564,10 @@ def decode_all(regs: dict[int, int]) -> dict[str, Any]:
         data[sensor.key] = decode_value(
             regs, sensor.address, sensor.size, sensor.signed, sensor.scale
         )
+
+    data["engine_running"] = decode_running(
+        data.get("engine_speed"), data.get("generator_frequency")
+    )
 
     for flag in (*FLAGS, FLAG_USER_CONTROLS_LOCKED, FLAG_TELEMETRY_START):
         data[flag.key] = decode_flag(regs, flag.address, flag.bit)
@@ -571,3 +595,64 @@ def decode_all(regs: dict[int, int]) -> dict[str, Any]:
         data[f"remote_control_{n + 1}"] = None if raw is None or raw > 1 else bool(raw)
 
     return data
+
+
+# --------------------------------------------------------------------------- #
+# Entity catalog (used by the reconfigure flow)
+# --------------------------------------------------------------------------- #
+
+
+@dataclass(frozen=True)
+class CatalogItem:
+    """An entity that can be created on demand."""
+
+    key: str
+    name: str
+    group: str
+
+
+def catalog(control_enabled: bool) -> list[CatalogItem]:
+    """Every optional entity the integration can create.
+
+    ``key`` is the key in the decoded data, which is also what the platforms
+    check when deciding whether to create an entity.  With control enabled the
+    mode, lock and telemetry-start state are a select / switches instead of
+    sensors, so they are listed under those groups.
+    """
+    items: list[CatalogItem] = []
+    for sensor in SENSORS:
+        if sensor.key == MODE_SENSOR_KEY and control_enabled:
+            items.append(CatalogItem(sensor.key, "Operating mode", "Select"))
+        else:
+            items.append(CatalogItem(sensor.key, sensor.name, "Sensor"))
+    for i in range(1, AUX_SENDER_COUNT + 1):
+        items.append(CatalogItem(f"aux_sender_{i}", f"Auxiliary sender {i}", "Sensor"))
+
+    for flag in FLAGS:
+        items.append(CatalogItem(flag.key, flag.name, "Status flag"))
+    if control_enabled:
+        items.append(CatalogItem(FLAG_USER_CONTROLS_LOCKED.key, "Lock user controls", "Switch"))
+        items.append(CatalogItem(FLAG_TELEMETRY_START.key, "Telemetry start in auto", "Switch"))
+        for n in range(1, REMOTE_CONTROL_COUNT + 1):
+            items.append(CatalogItem(f"remote_control_{n}", f"Remote control {n}", "Switch"))
+    else:
+        items.append(CatalogItem(FLAG_USER_CONTROLS_LOCKED.key, FLAG_USER_CONTROLS_LOCKED.name, "Status flag"))
+        items.append(CatalogItem(FLAG_TELEMETRY_START.key, FLAG_TELEMETRY_START.name, "Status flag"))
+
+    for index, name in enumerate(ALARM_NAMES):
+        items.append(CatalogItem(f"alarm_{index}", name, "Alarm"))
+    for n in range(1, VIRTUAL_OUTPUT_COUNT + 1):
+        items.append(CatalogItem(f"virtual_output_{n}", f"Virtual output {n}", "Virtual output"))
+    return items
+
+
+def missing_items(
+    data: dict[str, Any], selected: set[str], control_enabled: bool
+) -> list[CatalogItem]:
+    """Entities with no value from the controller (so not created), plus any
+    already chosen for manual creation so they can be un-chosen."""
+    return [
+        item
+        for item in catalog(control_enabled)
+        if item.key in selected or data.get(item.key) is None
+    ]

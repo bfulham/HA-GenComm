@@ -10,6 +10,8 @@ CONF_PARITY = "parity"
 CONF_STOPBITS = "stopbits"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_ALLOW_CONTROL = "allow_control"
+CONF_MANUAL_CREATE = "manual_create"
+CONF_MANUAL_ENTITIES = "manual_entities"
 
 CONNECTION_TCP = "tcp"
 CONNECTION_SERIAL = "serial"

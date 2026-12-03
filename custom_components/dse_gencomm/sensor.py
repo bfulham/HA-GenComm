@@ -13,9 +13,9 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import DseConfigEntry, control_allowed
+from . import DseConfigEntry, control_allowed, manual_keys
 from .coordinator import DseCoordinator
-from .entity import DseEntity
+from .entity import DseEntity, enable_manual
 from .gencomm import AUX_CATEGORIES, AUX_SENDER_COUNT, MODE_SENSOR_KEY, SENSORS, SensorDef
 
 
@@ -26,18 +26,22 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     data = coordinator.data
     # With control enabled the "Operating mode" select already shows the mode.
+    manual = manual_keys(entry)
     skip = {MODE_SENSOR_KEY} if control_allowed(entry) else set()
     entities: list[SensorEntity] = [
         DseSensor(coordinator, sensor)
         for sensor in SENSORS
-        if sensor.key not in skip and data.get(sensor.key) is not None
+        if sensor.key not in skip
+        and (data.get(sensor.key) is not None or sensor.key in manual)
     ]
     for i in range(1, AUX_SENDER_COUNT + 1):
-        if data.get(f"aux_sender_{i}_category") in AUX_CATEGORIES and data.get(
+        listed = data.get(f"aux_sender_{i}_category") in AUX_CATEGORIES and data.get(
             f"aux_sender_{i}"
-        ) is not None:
+        ) is not None
+        if listed or f"aux_sender_{i}" in manual:
             entities.append(DseAuxSender(coordinator, i))
     entities.append(DseActiveAlarms(coordinator))
+    enable_manual(entities, manual)
     async_add_entities(entities)
 
 

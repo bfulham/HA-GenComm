@@ -35,6 +35,38 @@
           "scan_interval": "Delay between reads (seconds)",
           "allow_control": "Create control entities (mode select, start, transfer, ...)"
         }
+      },
+      "reconfigure": {
+        "title": "Reconfigure connection",
+        "description": "Change how Home Assistant connects to the controller. Update rate and entity options follow.",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "slave": "Modbus slave ID",
+          "baudrate": "Baud rate",
+          "bytesize": "Data bits",
+          "parity": "Parity",
+          "stopbits": "Stop bits"
+        }
+      },
+      "settings": {
+        "title": "Update rate and entities",
+        "data": {
+          "scan_interval": "Delay between reads (seconds)",
+          "allow_control": "Create control entities (mode select, start, transfer, ...)",
+          "manual_create": "Manually create entities"
+        },
+        "data_description": {
+          "scan_interval": "A new read of the controller starts this long after the previous one finishes, so the update rate adapts to the speed of the link. Minimum 0.05 s.",
+          "manual_create": "Lets you choose entities to create even though the controller reported no value for them when the integration loaded (see the next step)."
+        }
+      },
+      "entities": {
+        "title": "Entities not added",
+        "description": "{count} entities were not added because the controller reported no value for them (not implemented, sensor fault, or no value at load time). Choose any to create anyway; they show as unavailable until the controller returns a value. An empty list means everything is already added.",
+        "data": {
+          "manual_entities": "Entities to create"
+        }
       }
     },
     "error": {
@@ -43,15 +75,33 @@
       "unknown": "Unexpected error"
     },
     "abort": {
-      "already_configured": "This controller is already configured"
+      "already_configured": "This controller is already configured",
+      "reconfigure_successful": "Configuration updated",
+      "wrong_device": "That address answered with a different controller than the one originally set up"
     }
   },
   "options": {
     "step": {
       "init": {
+        "title": "Update rate and entities"
+      },
+      "settings": {
+        "title": "Update rate and entities",
         "data": {
           "scan_interval": "Delay between reads (seconds)",
-          "allow_control": "Create control entities (mode select, start, transfer, ...)"
+          "allow_control": "Create control entities (mode select, start, transfer, ...)",
+          "manual_create": "Manually create entities"
+        },
+        "data_description": {
+          "scan_interval": "A new read of the controller starts this long after the previous one finishes, so the update rate adapts to the speed of the link. Minimum 0.05 s.",
+          "manual_create": "Lets you choose entities to create even though the controller reported no value for them when the integration loaded (see the next step)."
+        }
+      },
+      "entities": {
+        "title": "Entities not added",
+        "description": "{count} entities were not added because the controller reported no value for them (not implemented, sensor fault, or no value at load time). Choose any to create anyway; they show as unavailable until the controller returns a value. An empty list means everything is already added.",
+        "data": {
+          "manual_entities": "Entities to create"
         }
       }
     }

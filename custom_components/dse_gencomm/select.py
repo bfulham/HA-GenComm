@@ -6,17 +6,22 @@ from homeassistant.components.select import SelectEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from . import DseConfigEntry, control_allowed
+from . import DseConfigEntry, control_allowed, manual_keys
 from .coordinator import DseCoordinator
-from .entity import DseEntity
+from .entity import DseEntity, enable_manual
 from .gencomm import CONTROL_MODES, MODE_FUNCTIONS
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: DseConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    if control_allowed(entry) and entry.runtime_data.data.get("control_mode") is not None:
-        async_add_entities([DseModeSelect(entry.runtime_data)])
+    manual = manual_keys(entry)
+    if control_allowed(entry) and (
+        entry.runtime_data.data.get("control_mode") is not None or "control_mode" in manual
+    ):
+        entities = [DseModeSelect(entry.runtime_data)]
+        enable_manual(entities, manual)
+        async_add_entities(entities)
 
 
 class DseModeSelect(DseEntity, SelectEntity):
@@ -28,6 +33,7 @@ class DseModeSelect(DseEntity, SelectEntity):
 
     def __init__(self, coordinator: DseCoordinator) -> None:
         super().__init__(coordinator, "operating_mode")
+        self._manual_key = "control_mode"
 
     @property
     def available(self) -> bool:

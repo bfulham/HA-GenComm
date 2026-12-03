@@ -32,7 +32,7 @@ allowed to connect.
 | Platform | Entities |
 |---|---|
 | Sensors | Control mode (when control is not enabled; otherwise it is the mode select); engine speed, oil pressure, coolant/oil temperature, fuel level, battery & charge-alternator voltage; generator and mains frequency, L-N / L-L voltages, per-phase current and power, earth current; total/apparent/reactive power, power factor, load %; engine run time, starts, kWh, fuel used, time to maintenance; ECU/CAN extras (disabled by default); auxiliary senders 1-4; active alarm count (names in attributes) |
-| Binary sensors | Shutdown / electrical trip / warning / controlled shutdown alarms, control-unit failure, panel-lock states, **~80 named alarms** from page 154 (emergency stop, low oil pressure, fail to start, over-speed, …) with `condition` attribute (warning / shutdown / electrical_trip / …), virtual outputs 1-18 (disabled by default; e.g. "generator available" if you map it) |
+| Binary sensors | **Engine running** (derived: engine speed ≥ 500 rpm, or generator frequency ≥ 20 Hz if there is no speed input); shutdown / electrical trip / warning / controlled shutdown alarms, control-unit failure, panel-lock states, **~80 named alarms** from page 154 (emergency stop, low oil pressure, fail to start, over-speed, …) with `condition` attribute (warning / shutdown / electrical_trip / …), virtual outputs 1-18 (disabled by default; e.g. "generator available" if you map it) |
 | Select | **Operating mode**: stop, auto, manual, test on load, auto with manual restore, off (attribute `reported_mode` also shows modes that cannot be selected remotely) |
 | Buttons | Start engine, mute alarm, reset alarms, transfer to generator / mains, lamp test, reset mains failure, clear telemetry alarm, reset maintenance alarms 1-3 |
 | Switches | Lock user controls, telemetry start in auto, remote control outputs 1-10 (page 193, disabled by default) |
@@ -42,6 +42,17 @@ allowed to connect.
 Each thing appears once: with control enabled the operating mode is the select
 (not also a sensor) and lock / telemetry-start state are switches; with control
 disabled they are read-only sensors / binary sensors instead.
+
+### Entities that were not added
+
+Entities are only created for registers the controller reported a value for when the
+integration loaded. If something is missing (for example oil pressure while the
+sender or ECU was not reporting), open **Settings → Devices & services → DSE
+GenComm → ⋮ → Reconfigure** (or **Configure**), turn on **Manually create
+entities**, and choose from the list of everything that was not added. Chosen
+entities are created (and enabled) even if they are normally disabled by default,
+and show *unavailable* until the controller returns a value. Reconfigure can also
+change the host / serial settings and slave ID.
 
 ### Update rate
 
