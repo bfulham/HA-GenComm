@@ -100,8 +100,8 @@ entities:                     # optional overrides (entity key -> entity_id)
 Left / right on the D-pad change LCD page, up / down scroll, the tick returns to the
 status page. Mode and button presses need *Allow control* enabled; otherwise those
 buttons are dimmed. The on-load LEDs stay off unless you map them with `entities:`
-because breaker state is not polled by the integration. The layout is a stylised
-approximation of the DSE front panel, not a pixel copy.
+because breaker state is not polled by the integration. The layout follows the DSE7420 MKII front panel; the Mute and Lamp test soft keys
+are this card's own mapping.
 
 ## Protocol notes
 

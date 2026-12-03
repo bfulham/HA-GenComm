@@ -2,11 +2,12 @@
 
 ## 1.2.0
 
-* New **DSE controller mimic** Lovelace card (`type: custom:dse-controller-card`): a
-  front-panel replica with a pageable LCD (status, engine, generator, mains,
-  maintenance, alarms), alarm / mains / generator LEDs, a D-pad, and working
-  Stop / Manual / Auto / Start / Mute / Transfer buttons. It is served and loaded
-  automatically by the integration and finds its entities by itself.
+* New **DSE controller mimic** Lovelace card (`type: custom:dse-controller-card`),
+  styled on the DSE7420 MKII front panel: green LCD (three rows per page, D-pad to
+  change page / scroll), mains / generator mimic diagram with on-load and available
+  LEDs, Stop / Manual / Transfer-to-mains / Auto / Transfer-to-generator / Start keys
+  and Mute / Lamp test soft keys. Served and loaded automatically by the integration;
+  it finds its entities by itself.
 
 ## 1.1.2
 
