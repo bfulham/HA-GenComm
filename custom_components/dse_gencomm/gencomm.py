@@ -38,16 +38,21 @@ def decode_value(
     size: int = 1,
     signed: bool = False,
     scale: float = 1,
+    under_range_zero: bool = False,
 ) -> int | float | None:
     """Decode a 16 or 32 bit register value.
 
     Returns ``None`` when a register is missing or holds a sentinel value
     (unimplemented, over/under range, transducer fault, bad data, ...).
+    With ``under_range_zero`` the "under measurable range" sentinel decodes as 0
+    (a pressure sender reads just below zero when the engine is stopped).
     """
     if size == 1:
         raw = regs.get(addr)
         if raw is None:
             return None
+        if under_range_zero and raw == (0x7FFD if signed else 0xFFFD):
+            return 0
         if signed:
             if 0x7FF8 <= raw <= 0x7FFF:
                 return None
@@ -62,6 +67,8 @@ def decode_value(
         if hi is None or lo is None:
             return None
         raw = (hi << 16) | lo
+        if under_range_zero and raw == (0x7FFFFFFD if signed else 0xFFFFFFFD):
+            return 0
         if signed:
             if 0x7FFFFFF8 <= raw <= 0x7FFFFFFF:
                 return None
@@ -240,6 +247,8 @@ class SensorDef:
     enabled: bool = True
     options: dict[int, str] | None = None
     diagnostic: bool = False
+    # "under measurable range" means ~0 for pressure senders (engine stopped)
+    under_range_zero: bool = False
 
     @property
     def address(self) -> int:
@@ -305,7 +314,7 @@ def _build_sensors() -> tuple[SensorDef, ...]:
 
     # ---- Page 4: basic instrumentation -----------------------------------
     out += [
-        _s("oil_pressure", "Oil pressure", 4, 0, unit="kPa", device_class="pressure", precision=0),
+        _s("oil_pressure", "Oil pressure", 4, 0, unit="kPa", device_class="pressure", precision=0, under_range_zero=True),
         _s("coolant_temperature", "Coolant temperature", 4, 1, signed=True, unit="°C", device_class="temperature", precision=0),
         _s("oil_temperature", "Oil temperature", 4, 2, signed=True, unit="°C", device_class="temperature", precision=0),
         _s("fuel_level", "Fuel level", 4, 3, unit="%", precision=0),
@@ -331,9 +340,9 @@ def _build_sensors() -> tuple[SensorDef, ...]:
 
     # ---- Page 5: extended instrumentation (ECU / CAN) --------------------
     out += [
-        _s("coolant_pressure", "Coolant pressure", 5, 0, unit="kPa", device_class="pressure", precision=0, enabled=False),
-        _s("fuel_pressure", "Fuel pressure", 5, 2, unit="kPa", device_class="pressure", precision=0, enabled=False),
-        _s("turbo_pressure", "Turbo pressure", 5, 4, unit="kPa", device_class="pressure", precision=0, enabled=False),
+        _s("coolant_pressure", "Coolant pressure", 5, 0, unit="kPa", device_class="pressure", precision=0, enabled=False, under_range_zero=True),
+        _s("fuel_pressure", "Fuel pressure", 5, 2, unit="kPa", device_class="pressure", precision=0, enabled=False, under_range_zero=True),
+        _s("turbo_pressure", "Turbo pressure", 5, 4, unit="kPa", device_class="pressure", precision=0, enabled=False, under_range_zero=True),
         _s("inlet_manifold_temperature", "Inlet manifold temperature", 5, 6, signed=True, unit="°C", device_class="temperature", precision=0, enabled=False),
         _s("exhaust_temperature", "Exhaust temperature", 5, 8, signed=True, unit="°C", device_class="temperature", precision=0, enabled=False),
         _s("fuel_consumption", "Fuel consumption", 5, 10, size=2, scale=0.01, unit="L/h", precision=2),
@@ -562,7 +571,12 @@ def decode_all(regs: dict[int, int]) -> dict[str, Any]:
 
     for sensor in SENSORS:
         data[sensor.key] = decode_value(
-            regs, sensor.address, sensor.size, sensor.signed, sensor.scale
+            regs,
+            sensor.address,
+            sensor.size,
+            sensor.signed,
+            sensor.scale,
+            sensor.under_range_zero,
         )
 
     data["engine_running"] = decode_running(

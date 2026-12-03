@@ -250,3 +250,26 @@ def test_missing_items():
     assert "oil_pressure" in {i.key for i in gc.missing_items(data, {"oil_pressure"}, False)}
     # nothing decoded yet -> everything offered
     assert len(gc.missing_items({}, set(), False)) == len(gc.catalog(False))
+
+
+def test_under_range_pressure_is_zero_when_enabled():
+    regs = {0: 0xFFFD, 1: 0x7FFD, 2: 0xFFFF, 3: 0xFFFC, 4: 0xFFFF, 5: 0xFFFF}
+    assert gc.decode_value(regs, 0) is None  # default: sentinel -> unavailable
+    assert gc.decode_value(regs, 0, under_range_zero=True) == 0
+    assert gc.decode_value(regs, 1, signed=True, under_range_zero=True) == 0
+    # other sentinels stay unavailable
+    assert gc.decode_value(regs, 2, under_range_zero=True) is None  # unimplemented
+    assert gc.decode_value(regs, 3, under_range_zero=True) is None  # transducer fault
+    assert gc.decode_value(regs, 4, size=2, under_range_zero=True) is None
+    assert gc.decode_value({0: 0xFFFF, 1: 0xFFFD}, 0, size=2, under_range_zero=True) == 0
+
+
+def test_oil_pressure_stopped_engine_is_zero_not_unavailable():
+    key = gc.address(4, 0)
+    assert gc.decode_all({key: 0xFFFD})["oil_pressure"] == 0
+    assert gc.decode_all({key: 350})["oil_pressure"] == 350
+    assert gc.decode_all({key: 0xFFFC})["oil_pressure"] is None  # sender fault stays unavailable
+    # temperatures are not pressure: under range must NOT become 0
+    assert gc.decode_all({gc.address(4, 1): 0x7FFD})["coolant_temperature"] is None
+    flagged = {s.key for s in gc.SENSORS if s.under_range_zero}
+    assert flagged == {"oil_pressure", "coolant_pressure", "fuel_pressure", "turbo_pressure"}

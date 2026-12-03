@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.1
+
+* Fix oil pressure (and coolant / fuel / turbo pressure) going unavailable when the
+  engine is stopped: the controller reports the "under measurable range" value for
+  a pressure just below zero, which is now shown as 0.
+
 ## 1.1.0
 
 * **Reconfigure** flow (connection, update delay, control entities) and a
