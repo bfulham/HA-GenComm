@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.2
+
+* Mimic card: fixed the bottom keys jumping across the card when pressed.
+
 ## 1.2.1
 
 * Card registration now logs why it failed instead of failing silently.

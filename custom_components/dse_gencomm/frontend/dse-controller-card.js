@@ -273,8 +273,8 @@ class DseControllerCard extends HTMLElement {
         ${inner}</g>`;
     const tri = (d) => `<path d="${d}" fill="#f0f0f0"/>`;
     const keys = KEYBTN.map((k) => `
-      <g data-act="${k.id}" class="press" transform="translate(${k.x} ${BTN_Y})"><title>${k.label}</title>
-        <circle r="${BTN_R + 6}" fill="#0a0a0a"/>${keyFace(k.id)}</g>`).join("");
+      <g transform="translate(${k.x} ${BTN_Y})"><g data-act="${k.id}" class="press"><title>${k.label}</title>
+        <circle r="${BTN_R + 6}" fill="#0a0a0a"/>${keyFace(k.id)}</g></g>`).join("");
     const soft = (i, label) => {
       const y0 = [342, 378, 421, 465][i];
       const y1 = [374, 418, 461, 505][i];
