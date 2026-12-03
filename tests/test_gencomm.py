@@ -242,10 +242,10 @@ def test_catalog_respects_control_mode():
 
 
 def test_missing_items():
-    data = {"oil_pressure": 350, "coolant_temperature": None}
+    data = {"implemented": {"oil_pressure"}}
     keys = {i.key for i in gc.missing_items(data, set(), False)}
-    assert "oil_pressure" not in keys  # has a value -> already added
-    assert "coolant_temperature" in keys  # no value -> offered
+    assert "oil_pressure" not in keys  # implemented -> already added
+    assert "coolant_temperature" in keys  # not implemented -> offered
     # already-chosen keys stay listed so they can be un-chosen
     assert "oil_pressure" in {i.key for i in gc.missing_items(data, {"oil_pressure"}, False)}
     # nothing decoded yet -> everything offered
@@ -272,4 +272,62 @@ def test_oil_pressure_stopped_engine_is_zero_not_unavailable():
     # temperatures are not pressure: under range must NOT become 0
     assert gc.decode_all({gc.address(4, 1): 0x7FFD})["coolant_temperature"] is None
     flagged = {s.key for s in gc.SENSORS if s.under_range_zero}
-    assert flagged == {"oil_pressure", "coolant_pressure", "fuel_pressure", "turbo_pressure"}
+    assert flagged == {
+        "oil_pressure", "coolant_pressure", "fuel_pressure", "turbo_pressure",
+        "fuel_level", "atmospheric_pressure",
+    }
+
+
+def test_sensor_with_fault_value_is_still_implemented():
+    # Fitted but unusable at the moment (e.g. ECU off while stopped): entity must
+    # still be created, it just shows unavailable.
+    for sentinel in (0xFFFC, 0xFFFB, 0xFFFE):
+        d = gc.decode_all({gc.address(4, 1): 0x7FFC if sentinel == 0xFFFC else 0x7FFB})
+        assert d["coolant_temperature"] is None
+        assert "coolant_temperature" in d["implemented"]
+    d = gc.decode_all({gc.address(4, 0): 0xFFFC})
+    assert d["oil_pressure"] is None and "oil_pressure" in d["implemented"]
+
+
+def test_unimplemented_or_missing_is_not_implemented():
+    d = gc.decode_all({gc.address(4, 0): 0xFFFF, gc.address(4, 1): 0x7FFF})
+    assert "oil_pressure" not in d["implemented"]
+    assert "coolant_temperature" not in d["implemented"]
+    assert "mains_frequency" not in d["implemented"]  # register not read at all
+    # 32 bit unimplemented
+    d = gc.decode_all({gc.address(4, 8): 0xFFFF, gc.address(4, 9): 0xFFFF})
+    assert "generator_voltage_ln_1" not in d["implemented"]
+    d = gc.decode_all({gc.address(4, 8): 0xFFFF, gc.address(4, 9): 0xFFFC})
+    assert "generator_voltage_ln_1" in d["implemented"]  # transducer fault, fitted
+
+
+def test_flags_alarms_outputs_in_implemented():
+    regs = {
+        gc.address(3, 6): 0,
+        gc.address(154, 0): 30,
+        gc.address(154, 1): 0x1FFF,
+        gc.address(191, 0): 1,
+        gc.address(193, 0): 0,
+    }
+    imp = gc.decode_all(regs)["implemented"]
+    assert {"shutdown_alarm", "alarm_0", "virtual_output_1", "remote_control_1"} <= imp
+    assert "alarm_1" not in imp  # unimplemented alarm nibble (15)
+
+
+def test_fuel_level_and_atmospheric_under_range_zero():
+    assert gc.decode_all({gc.address(4, 3): 0xFFFD})["fuel_level"] == 0
+    assert gc.decode_all({gc.address(5, 14): 0xFFFD})["atmospheric_pressure"] == 0
+
+
+def test_aux_sender_under_range_by_category():
+    # sender 1 = pressure (1), sender 2 = temperature (2), sender 3 = level (3)
+    regs = {
+        gc.address(5, 48): 1, gc.address(5, 49): 0x7FFD,
+        gc.address(5, 50): 2, gc.address(5, 51): 0x7FFD,
+        gc.address(5, 52): 3, gc.address(5, 53): 0x7FFD,
+    }
+    d = gc.decode_all(regs)
+    assert d["aux_sender_1"] == 0  # pressure: under range ~0
+    assert d["aux_sender_2"] is None  # temperature: under range is NOT zero
+    assert d["aux_sender_3"] == 0  # level
+    assert {"aux_sender_1", "aux_sender_2", "aux_sender_3"} <= d["implemented"]

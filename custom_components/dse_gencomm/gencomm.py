@@ -85,6 +85,24 @@ def decode_value(
     return round(value * scale, 6)
 
 
+def is_implemented(
+    regs: dict[int, int], addr: int, size: int = 1, signed: bool = False
+) -> bool:
+    """True if the register exists and is not the "unimplemented" sentinel.
+
+    A register holding another sentinel (under/over range, transducer fault, bad
+    data) IS implemented: the sensor is fitted but has no usable value right now,
+    e.g. a CAN ECU that is switched off while the engine is stopped.
+    """
+    if size == 1:
+        raw = regs.get(addr)
+        return raw is not None and raw != (0x7FFF if signed else 0xFFFF)
+    hi, lo = regs.get(addr), regs.get(addr + 1)
+    if hi is None or lo is None:
+        return False
+    return ((hi << 16) | lo) != (0x7FFFFFFF if signed else 0xFFFFFFFF)
+
+
 def decode_flag(regs: dict[int, int], addr: int, bit: int) -> bool | None:
     """Return a single bit (0 based shift) of a register, None if unimplemented."""
     raw = regs.get(addr)
@@ -317,7 +335,7 @@ def _build_sensors() -> tuple[SensorDef, ...]:
         _s("oil_pressure", "Oil pressure", 4, 0, unit="kPa", device_class="pressure", precision=0, under_range_zero=True),
         _s("coolant_temperature", "Coolant temperature", 4, 1, signed=True, unit="°C", device_class="temperature", precision=0),
         _s("oil_temperature", "Oil temperature", 4, 2, signed=True, unit="°C", device_class="temperature", precision=0),
-        _s("fuel_level", "Fuel level", 4, 3, unit="%", precision=0),
+        _s("fuel_level", "Fuel level", 4, 3, unit="%", precision=0, under_range_zero=True),
         _s("charge_alternator_voltage", "Charge alternator voltage", 4, 4, scale=0.1, unit="V", device_class="voltage", precision=1),
         _s("battery_voltage", "Engine battery voltage", 4, 5, scale=0.1, unit="V", device_class="voltage", precision=1),
         _s("engine_speed", "Engine speed", 4, 6, unit="rpm", precision=0),
@@ -346,7 +364,7 @@ def _build_sensors() -> tuple[SensorDef, ...]:
         _s("inlet_manifold_temperature", "Inlet manifold temperature", 5, 6, signed=True, unit="°C", device_class="temperature", precision=0, enabled=False),
         _s("exhaust_temperature", "Exhaust temperature", 5, 8, signed=True, unit="°C", device_class="temperature", precision=0, enabled=False),
         _s("fuel_consumption", "Fuel consumption", 5, 10, size=2, scale=0.01, unit="L/h", precision=2),
-        _s("atmospheric_pressure", "Atmospheric pressure", 5, 14, unit="kPa", device_class="pressure", precision=0, enabled=False),
+        _s("atmospheric_pressure", "Atmospheric pressure", 5, 14, unit="kPa", device_class="pressure", precision=0, enabled=False, under_range_zero=True),
         _s("fuel_temperature", "Fuel temperature", 5, 15, signed=True, unit="°C", device_class="temperature", precision=0, enabled=False),
     ]
 
@@ -399,6 +417,7 @@ SENSORS: tuple[SensorDef, ...] = _build_sensors()
 
 # Auxiliary senders (page 5): category register then signed value register
 AUX_SENDER_COUNT = 4
+AUX_ZERO_CATEGORIES = frozenset({1, 3})  # pressure, level: "under range" means ~0
 AUX_CATEGORIES: dict[int, tuple[str, str | None]] = {
     1: ("kPa", "pressure"),
     2: ("°C", "temperature"),
@@ -564,6 +583,9 @@ def decode_running(speed: float | None, frequency: float | None) -> bool | None:
 def decode_all(regs: dict[int, int]) -> dict[str, Any]:
     """Decode every known value from the registers read in one poll."""
     data: dict[str, Any] = {}
+    # Keys of entities the controller implements (even if they have no usable
+    # value right now). Platforms create entities from this, not from the value.
+    implemented: set[str] = set()
 
     data["manufacturer_code"] = decode_value(regs, address(3, 0))
     data["model_number"] = decode_value(regs, address(3, 1))
@@ -578,6 +600,8 @@ def decode_all(regs: dict[int, int]) -> dict[str, Any]:
             sensor.scale,
             sensor.under_range_zero,
         )
+        if is_implemented(regs, sensor.address, sensor.size, sensor.signed):
+            implemented.add(sensor.key)
 
     data["engine_running"] = decode_running(
         data.get("engine_speed"), data.get("generator_frequency")
@@ -588,8 +612,13 @@ def decode_all(regs: dict[int, int]) -> dict[str, Any]:
 
     for i in range(AUX_SENDER_COUNT):
         base = address(5, 48 + 2 * i)
-        data[f"aux_sender_{i + 1}_category"] = decode_value(regs, base)
-        data[f"aux_sender_{i + 1}"] = decode_value(regs, base + 1, signed=True)
+        category = decode_value(regs, base)
+        data[f"aux_sender_{i + 1}_category"] = category
+        data[f"aux_sender_{i + 1}"] = decode_value(
+            regs, base + 1, signed=True, under_range_zero=category in AUX_ZERO_CATEGORIES
+        )
+        if is_implemented(regs, base + 1, signed=True):
+            implemented.add(f"aux_sender_{i + 1}")
 
     active: list[str] = []
     for index, name in enumerate(ALARM_NAMES):
@@ -608,6 +637,15 @@ def decode_all(regs: dict[int, int]) -> dict[str, Any]:
         raw = regs.get(REMOTE_CONTROL_ADDRESS + n)
         data[f"remote_control_{n + 1}"] = None if raw is None or raw > 1 else bool(raw)
 
+    for key, value in list(data.items()):
+        if value is not None and key.startswith(
+            ("alarm_", "virtual_output_", "remote_control_")
+        ):
+            implemented.add(key)
+    for flag in (*FLAGS, FLAG_USER_CONTROLS_LOCKED, FLAG_TELEMETRY_START):
+        if data[flag.key] is not None:
+            implemented.add(flag.key)
+    data["implemented"] = implemented
     return data
 
 
@@ -665,8 +703,9 @@ def missing_items(
 ) -> list[CatalogItem]:
     """Entities with no value from the controller (so not created), plus any
     already chosen for manual creation so they can be un-chosen."""
+    implemented = data.get("implemented", set())
     return [
         item
         for item in catalog(control_enabled)
-        if item.key in selected or data.get(item.key) is None
+        if item.key in selected or item.key not in implemented
     ]

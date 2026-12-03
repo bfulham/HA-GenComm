@@ -12,9 +12,12 @@ family); other GenComm controllers should work for the common pages.
   be polled quickly.
 * Connects over Modbus **TCP** (Ethernet port, DSE855, gateway) or
   **RTU** (RS485/RS232).
-* Entities are created only for the registers your controller actually
-  implements (DSE "unimplemented / sensor fault" sentinel values are treated as
-  unavailable).
+* Entities are created for the registers your controller actually implements.
+  A fitted sensor with no usable value right now (sender fault, ECU switched off
+  while stopped, out of range) still gets an entity, which shows *unavailable*
+  until a value returns. Registers the controller reports as "unimplemented" are
+  not created (you can add them by hand, see below). For pressure and level
+  senders the controller's "under measurable range" reading is shown as 0.
 
 ## Installation
 
@@ -45,9 +48,8 @@ disabled they are read-only sensors / binary sensors instead.
 
 ### Entities that were not added
 
-Entities are only created for registers the controller reported a value for when the
-integration loaded. If something is missing (for example oil pressure while the
-sender or ECU was not reporting), open **Settings → Devices & services → DSE
+Entities are not created for registers the controller reports as "unimplemented".
+If something you need is missing, open **Settings → Devices & services → DSE
 GenComm → ⋮ → Reconfigure** (or **Configure**), turn on **Manually create
 entities**, and choose from the list of everything that was not added. Chosen
 entities are created (and enabled) even if they are normally disabled by default,

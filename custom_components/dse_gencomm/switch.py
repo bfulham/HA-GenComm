@@ -30,8 +30,9 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     data = coordinator.data
     manual = manual_keys(entry)
+    implemented = data.get("implemented", set())
     entities: list[SwitchEntity] = []
-    if data.get(FLAG_USER_CONTROLS_LOCKED.key) is not None or FLAG_USER_CONTROLS_LOCKED.key in manual:
+    if FLAG_USER_CONTROLS_LOCKED.key in implemented or FLAG_USER_CONTROLS_LOCKED.key in manual:
         entities.append(
             DseKeySwitch(
                 coordinator,
@@ -42,7 +43,7 @@ async def async_setup_entry(
                 icon="mdi:lock",
             )
         )
-    if data.get(FLAG_TELEMETRY_START.key) is not None or FLAG_TELEMETRY_START.key in manual:
+    if FLAG_TELEMETRY_START.key in implemented or FLAG_TELEMETRY_START.key in manual:
         entities.append(
             DseKeySwitch(
                 coordinator,
@@ -54,7 +55,7 @@ async def async_setup_entry(
             )
         )
     for n in range(1, REMOTE_CONTROL_COUNT + 1):
-        if data.get(f"remote_control_{n}") is not None or f"remote_control_{n}" in manual:
+        if f"remote_control_{n}" in implemented or f"remote_control_{n}" in manual:
             entities.append(DseRemoteControl(coordinator, n))
     enable_manual(entities, manual)
     async_add_entities(entities)

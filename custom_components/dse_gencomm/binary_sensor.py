@@ -33,6 +33,7 @@ async def async_setup_entry(
     coordinator = entry.runtime_data
     data = coordinator.data
     manual = manual_keys(entry)
+    implemented = data.get("implemented", set())
     flags = list(FLAGS)
     if not control_allowed(entry):
         # With control enabled these two are switches instead.
@@ -42,16 +43,16 @@ async def async_setup_entry(
         *(
             DseFlag(coordinator, flag)
             for flag in flags
-            if data.get(flag.key) is not None or flag.key in manual
+            if flag.key in implemented or flag.key in manual
         ),
     ]
     for index, name in enumerate(ALARM_NAMES):
         cond = data.get(f"alarm_{index}")
-        if cond is not None or f"alarm_{index}" in manual:
+        if f"alarm_{index}" in implemented or f"alarm_{index}" in manual:
             # Alarms configured as "disabled" (condition 0) start disabled.
             entities.append(DseAlarm(coordinator, index, name, enabled=cond != 0))
     for n in range(1, VIRTUAL_OUTPUT_COUNT + 1):
-        if data.get(f"virtual_output_{n}") is not None or f"virtual_output_{n}" in manual:
+        if f"virtual_output_{n}" in implemented or f"virtual_output_{n}" in manual:
             entities.append(DseVirtualOutput(coordinator, n))
     enable_manual(entities, manual)
     async_add_entities(entities)

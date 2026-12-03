@@ -27,17 +27,19 @@ async def async_setup_entry(
     data = coordinator.data
     # With control enabled the "Operating mode" select already shows the mode.
     manual = manual_keys(entry)
+    implemented = data.get("implemented", set())
     skip = {MODE_SENSOR_KEY} if control_allowed(entry) else set()
     entities: list[SensorEntity] = [
         DseSensor(coordinator, sensor)
         for sensor in SENSORS
         if sensor.key not in skip
-        and (data.get(sensor.key) is not None or sensor.key in manual)
+        and (sensor.key in implemented or sensor.key in manual)
     ]
     for i in range(1, AUX_SENDER_COUNT + 1):
-        listed = data.get(f"aux_sender_{i}_category") in AUX_CATEGORIES and data.get(
-            f"aux_sender_{i}"
-        ) is not None
+        listed = (
+            data.get(f"aux_sender_{i}_category") in AUX_CATEGORIES
+            and f"aux_sender_{i}" in implemented
+        )
         if listed or f"aux_sender_{i}" in manual:
             entities.append(DseAuxSender(coordinator, i))
     entities.append(DseActiveAlarms(coordinator))

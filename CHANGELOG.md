@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.2
+
+* Entities are now created for every register the controller *implements*, not only
+  those with a usable value when the integration loaded. A fitted sensor that was
+  faulty / out of range / unpowered at that moment (for example ECU values while the
+  engine was stopped) now gets an entity that shows unavailable until it has a value,
+  instead of never being created.
+* "Under measurable range" is shown as 0 for fuel level, atmospheric pressure and
+  auxiliary pressure / level senders too (as for oil, coolant, fuel and turbo
+  pressure in 1.1.1). Temperatures are unchanged.
+* The "Manually create entities" list now means "not implemented by the controller".
+
 ## 1.1.1
 
 * Fix oil pressure (and coolant / fuel / turbo pressure) going unavailable when the

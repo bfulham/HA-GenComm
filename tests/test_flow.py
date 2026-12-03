@@ -96,7 +96,7 @@ def test_switch_on_shows_picker_then_saves_choice():
 
 
 def test_picker_with_nothing_missing_still_submits():
-    full = {i.key: 1 for i in gc.catalog(False)}
+    full = {"implemented": {i.key for i in gc.catalog(False)}}
     flow = Stub(entry(polled=full))
     asyncio.run(
         flow.async_step_settings(

@@ -17,7 +17,8 @@ async def async_setup_entry(
 ) -> None:
     manual = manual_keys(entry)
     if control_allowed(entry) and (
-        entry.runtime_data.data.get("control_mode") is not None or "control_mode" in manual
+        "control_mode" in entry.runtime_data.data.get("implemented", set())
+        or "control_mode" in manual
     ):
         entities = [DseModeSelect(entry.runtime_data)]
         enable_manual(entities, manual)
